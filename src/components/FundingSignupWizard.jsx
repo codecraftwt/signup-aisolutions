@@ -109,6 +109,9 @@ export default function FundingSignupWizard() {
     depositoryBankLocation: '',
     routingNumber: '',
     accountNumber: '',
+    leadCaptureFormHost: '',
+    crmUsed: '',
+    automationsSetup: '',
   })
 
   const [agreements, setAgreements] = useState({
@@ -124,6 +127,7 @@ export default function FundingSignupWizard() {
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [toast, setToast] = useState(null)
+  const [showSuccessModal, setShowSuccessModal] = useState(false)
 
   const handleChange = (e, overrideValue) => {
     const id = overrideValue !== undefined ? e : e.target.id
@@ -264,6 +268,9 @@ export default function FundingSignupWizard() {
     if (!agreementDate) newErrors.agreementDate = 'This field is required.'
     if (!signatureData && !signatureUrl) newErrors.signature = 'Please provide your signature.'
     if (uploadingSignature) newErrors.signature = 'Please wait for signature upload to complete.'
+    if (!form.leadCaptureFormHost.trim()) newErrors.leadCaptureFormHost = 'This field is required.'
+    if (!form.crmUsed.trim()) newErrors.crmUsed = 'This field is required.'
+    if (!form.automationsSetup.trim()) newErrors.automationsSetup = 'This field is required.'
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
@@ -480,6 +487,9 @@ export default function FundingSignupWizard() {
         signatureData: signatureUrl || signatureData || '',
         merchantAgreements: agreements.merchantAgreements,
         creditAuthorization: agreements.creditAuthorization,
+        leadCaptureFormHost: clean(form.leadCaptureFormHost),
+        crmUsed: clean(form.crmUsed),
+        automationsSetup: clean(form.automationsSetup),
       }
       console.log('Payload sent to API:', JSON.stringify(payload, null, 2))
 
@@ -507,7 +517,7 @@ export default function FundingSignupWizard() {
         }
       }
 
-      setToast({ type: 'success', message: 'Application submitted successfully!' })
+      setShowSuccessModal(true)
       setForm({
         companyName: '', federalTaxEIN: '', organizationType: '', llcTaxClassification: '',
         dba: '', dateOfIncorporation: '', publiclyTraded: '', companyAddress: '',
@@ -525,6 +535,7 @@ export default function FundingSignupWizard() {
         principal2HomeAddress: '', principal2Position: '', principal2PersonalPhone: '', principal2Email: '',
         contactName: '', contactTitle: '', contactPhone: '', contactEmail: '', portalEmail: '',
         depositoryBankName: '', depositoryBankLocation: '', routingNumber: '', accountNumber: '',
+        leadCaptureFormHost: '', crmUsed: '', automationsSetup: '',
       })
       setAgreements({ merchantAgreements: false, creditAuthorization: false })
       setAgreementDate('')
@@ -1261,6 +1272,25 @@ export default function FundingSignupWizard() {
                     </p>
                   </div>
 
+                  <div className="mt-6 border-t border-border pt-6">
+                    <div className="mb-5">
+                      <h3 className="text-sm font-bold text-foreground mb-1 uppercase tracking-wide">Additional Information</h3>
+                      <p className="text-xs text-muted-foreground">
+                        Please answer the following questions to help us understand your current setup.
+                      </p>
+                    </div>
+
+                    <div className="space-y-5">
+                      {renderField('leadCaptureFormHost', 'Where is your lead capture form currently hosted?', true, { placeholder: 'e.g. GHL, Zoho, Salesforce, Monday CRM, etc.' })}
+                      {renderField('crmUsed', 'What CRM do you use for storing your contacts?', true, { placeholder: 'e.g. GHL, Zoho, Salesforce, Monday CRM, etc.' })}
+                      {renderField('automationsSetup', 'Where are your automations set up?', true, { placeholder: 'e.g. GHL, Zapier, Pabbly, Make, etc.' })}
+                    </div>
+
+                    <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-400">
+                      <span className="font-semibold">GHL users only</span> – please add Gian as an Admin User in GHL now (<a href="mailto:gian@eazepay.com" className="underline">gian@eazepay.com</a>).
+                    </div>
+                  </div>
+
                   <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
                     <button
                       type="button"
@@ -1323,6 +1353,41 @@ export default function FundingSignupWizard() {
           }`}
         >
           {toast.type === 'success' && '✓ '}{toast.message}
+        </div>
+      )}
+
+      {showSuccessModal && (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <div className="p-6 sm:p-8">
+              <div className="flex justify-center mb-4">
+                <div className="grid h-14 w-14 place-items-center rounded-full bg-success/10">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-success">
+                    <path d="M5 12.5l4.5 4.5L19 7"></path>
+                  </svg>
+                </div>
+              </div>
+              <h2 className="text-xl font-bold text-foreground text-center">Application Submitted Successfully!</h2>
+              <p className="mt-2 text-sm text-muted-foreground text-center">
+                Thank you for your submission. Please book your onboarding call below to complete the process.
+              </p>
+              <div className="mt-5 rounded-xl border border-border overflow-hidden">
+                <iframe
+                  src="https://link.aifundingsolutions.com/widget/booking/UwaFZL6dpplglPea5QH6"
+                  style={{ width: '100%', border: 'none', overflow: 'hidden' }}
+                  scrolling="no"
+                  id="UwaFZL6dpplglPea5QH6_1782950393945"
+                  title="Book Onboarding Call"
+                />
+              </div>
+              <button
+                onClick={() => setShowSuccessModal(false)}
+                className="mt-5 w-full ai-btn-primary"
+              >
+                Done
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
