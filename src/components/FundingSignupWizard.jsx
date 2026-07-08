@@ -128,6 +128,24 @@ export default function FundingSignupWizard() {
   const [submitting, setSubmitting] = useState(false)
   const [toast, setToast] = useState(null)
   const [showSuccessModal, setShowSuccessModal] = useState(false)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    setLoading(false)
+  }, [])
+
+  const scrollToFirstError = (errorKeys) => {
+    if (errorKeys.length === 0) return
+    const firstKey = errorKeys[0]
+    requestAnimationFrame(() => {
+      const el = document.getElementById(firstKey)
+      if (el) {
+        const y = el.getBoundingClientRect().top + window.pageYOffset - window.innerHeight / 3
+        window.scrollTo({ top: y, behavior: 'smooth' })
+        setTimeout(() => el.focus(), 400)
+      }
+    })
+  }
 
   const handleChange = (e, overrideValue) => {
     const id = overrideValue !== undefined ? e : e.target.id
@@ -175,6 +193,10 @@ export default function FundingSignupWizard() {
         newErrors[id] = 'This field is required.'
       }
     })
+    if (form.companyName && form.companyName.trim().length < 2) newErrors.companyName = 'Business name must be at least 2 characters.'
+    if (form.companyAddress && form.companyAddress.trim().length < 5) newErrors.companyAddress = 'Please enter a complete business address.'
+    if (form.servicesProductsOffered && form.servicesProductsOffered.trim().length < 10) newErrors.servicesProductsOffered = 'Please provide at least 10 characters describing your services/products.'
+    if (form.numberOfLocations && (isNaN(Number(form.numberOfLocations)) || Number(form.numberOfLocations) < 1)) newErrors.numberOfLocations = 'Number of locations must be at least 1.'
     if (form.federalTaxEIN && !/^\d{2}-\d{7}$/.test(form.federalTaxEIN)) newErrors.federalTaxEIN = 'Enter a valid EIN (XX-XXXXXXX).'
     if (form.businessPhone && !/^\(\d{3}\) \d{3}-\d{4}$/.test(form.businessPhone)) newErrors.businessPhone = 'Enter a valid phone number.'
     if (form.merchantEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.merchantEmail)) newErrors.merchantEmail = 'Enter a valid email address.'
@@ -190,8 +212,18 @@ export default function FundingSignupWizard() {
     if (form.declaredBankruptcy === 'Yes' && !form.bankruptcyWhen.trim()) {
       newErrors.bankruptcyWhen = 'Please provide details.'
     }
+    const currencyFields = ['estimatedAnnualSales', 'estimatedAnnualFinanceVolume', 'averageCostOfProductService']
+    currencyFields.forEach((id) => {
+      if (form[id]) {
+        const raw = form[id].replace(/[^0-9.]/g, '')
+        const num = parseFloat(raw)
+        if (raw && (isNaN(num) || num < 0)) newErrors[id] = 'Please enter a valid positive amount.'
+      }
+    })
     setErrors(newErrors)
-    return Object.keys(newErrors).length === 0
+    const errKeys = Object.keys(newErrors)
+    if (errKeys.length > 0) scrollToFirstError(errKeys)
+    return errKeys.length === 0
   }
 
   const validateStep2 = () => {
@@ -202,6 +234,9 @@ export default function FundingSignupWizard() {
         newErrors[id] = 'This field is required.'
       }
     })
+    if (form.principal1FirstName && form.principal1FirstName.trim().length < 2) newErrors.principal1FirstName = 'First name must be at least 2 characters.'
+    if (form.principal1LastName && form.principal1LastName.trim().length < 2) newErrors.principal1LastName = 'Last name must be at least 2 characters.'
+    if (form.principal1HomeAddress && form.principal1HomeAddress.trim().length < 5) newErrors.principal1HomeAddress = 'Please enter a complete home address.'
     if (form.principal1SSN && !/^\d{3}-\d{2}-\d{4}$/.test(form.principal1SSN)) newErrors.principal1SSN = 'Enter a valid SSN (XXX-XX-XXXX).'
     if (form.principalPersonalPhone && !/^\(\d{3}\) \d{3}-\d{4}$/.test(form.principalPersonalPhone)) newErrors.principalPersonalPhone = 'Enter a valid phone number.'
     if (form.principal1Email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.principal1Email)) newErrors.principal1Email = 'Enter a valid email address.'
@@ -210,7 +245,7 @@ export default function FundingSignupWizard() {
       if (isNaN(d.getTime())) newErrors.principal1DOB = 'Enter a valid date.'
     }
     const pct = parseFloat(form.ownershipPercent)
-    if (form.ownershipPercent && (isNaN(pct) || pct <= 0 || pct > 100)) newErrors.ownershipPercent = 'Enter a percentage greater than 0%.'
+    if (form.ownershipPercent && (isNaN(pct) || pct <= 0 || pct > 100)) newErrors.ownershipPercent = 'Enter a percentage between 1% and 100%.'
 
     if (form.additionalOwners === 'Yes') {
       STEP2_REQUIRED_P2.forEach((id) => {
@@ -219,6 +254,9 @@ export default function FundingSignupWizard() {
           newErrors[id] = 'This field is required.'
         }
       })
+      if (form.principal2FirstName && form.principal2FirstName.trim().length < 2) newErrors.principal2FirstName = 'First name must be at least 2 characters.'
+      if (form.principal2LastName && form.principal2LastName.trim().length < 2) newErrors.principal2LastName = 'Last name must be at least 2 characters.'
+      if (form.principal2HomeAddress && form.principal2HomeAddress.trim().length < 5) newErrors.principal2HomeAddress = 'Please enter a complete home address.'
       if (form.principal2SSN && !/^\d{3}-\d{2}-\d{4}$/.test(form.principal2SSN)) newErrors.principal2SSN = 'Enter a valid SSN (XXX-XX-XXXX).'
       if (form.principal2PersonalPhone && !/^\(\d{3}\) \d{3}-\d{4}$/.test(form.principal2PersonalPhone)) newErrors.principal2PersonalPhone = 'Enter a valid phone number.'
       if (form.principal2Email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.principal2Email)) newErrors.principal2Email = 'Enter a valid email address.'
@@ -227,11 +265,19 @@ export default function FundingSignupWizard() {
         if (isNaN(d.getTime())) newErrors.principal2DOB = 'Enter a valid date.'
       }
       const pct2 = parseFloat(form.ownershipPercent2)
-      if (form.ownershipPercent2 && (isNaN(pct2) || pct2 <= 0 || pct2 > 100)) newErrors.ownershipPercent2 = 'Enter a percentage greater than 0%.'
+      if (form.ownershipPercent2 && (isNaN(pct2) || pct2 <= 0 || pct2 > 100)) newErrors.ownershipPercent2 = 'Enter a percentage between 1% and 100%.'
+      if (form.ownershipPercent && form.ownershipPercent2) {
+        const total = parseFloat(form.ownershipPercent) + parseFloat(form.ownershipPercent2)
+        if (total > 100) {
+          newErrors.ownershipPercent2 = `Total ownership cannot exceed 100% (currently ${total}%).`
+        }
+      }
     }
 
     setErrors(newErrors)
-    return Object.keys(newErrors).length === 0
+    const errKeys = Object.keys(newErrors)
+    if (errKeys.length > 0) scrollToFirstError(errKeys)
+    return errKeys.length === 0
   }
 
   const validateStep3 = () => {
@@ -242,10 +288,15 @@ export default function FundingSignupWizard() {
         newErrors[id] = 'This field is required.'
       }
     })
+    if (form.contactName && form.contactName.trim().length < 2) newErrors.contactName = 'Contact name must be at least 2 characters.'
+    if (form.contactTitle && form.contactTitle.trim().length < 2) newErrors.contactTitle = 'Contact title must be at least 2 characters.'
     if (form.contactPhone && !/^\(\d{3}\) \d{3}-\d{4}$/.test(form.contactPhone)) newErrors.contactPhone = 'Enter a valid phone number.'
     if (form.contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.contactEmail)) newErrors.contactEmail = 'Enter a valid email address.'
+    if (form.portalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.portalEmail)) newErrors.portalEmail = 'Enter a valid email address.'
     setErrors(newErrors)
-    return Object.keys(newErrors).length === 0
+    const errKeys = Object.keys(newErrors)
+    if (errKeys.length > 0) scrollToFirstError(errKeys)
+    return errKeys.length === 0
   }
 
   const validateStep4 = () => {
@@ -256,9 +307,16 @@ export default function FundingSignupWizard() {
         newErrors[id] = 'This field is required.'
       }
     })
+    if (form.depositoryBankName && form.depositoryBankName.trim().length < 2) newErrors.depositoryBankName = 'Bank name must be at least 2 characters.'
     if (form.routingNumber && !/^\d{9}$/.test(form.routingNumber.replace(/\D/g, ''))) newErrors.routingNumber = 'Enter a valid 9-digit routing number.'
+    if (form.accountNumber) {
+      const acctDigits = form.accountNumber.replace(/\D/g, '')
+      if (acctDigits.length < 4 || acctDigits.length > 17) newErrors.accountNumber = 'Account number must be between 4 and 17 digits.'
+    }
     setErrors(newErrors)
-    return Object.keys(newErrors).length === 0
+    const errKeys = Object.keys(newErrors)
+    if (errKeys.length > 0) scrollToFirstError(errKeys)
+    return errKeys.length === 0
   }
 
   const validateStep5 = () => {
@@ -269,10 +327,15 @@ export default function FundingSignupWizard() {
     if (!signatureData && !signatureUrl) newErrors.signature = 'Please provide your signature.'
     if (uploadingSignature) newErrors.signature = 'Please wait for signature upload to complete.'
     if (!form.leadCaptureFormHost.trim()) newErrors.leadCaptureFormHost = 'This field is required.'
+    else if (form.leadCaptureFormHost.trim().length < 2) newErrors.leadCaptureFormHost = 'Please provide a valid answer.'
     if (!form.crmUsed.trim()) newErrors.crmUsed = 'This field is required.'
+    else if (form.crmUsed.trim().length < 2) newErrors.crmUsed = 'Please provide a valid answer.'
     if (!form.automationsSetup.trim()) newErrors.automationsSetup = 'This field is required.'
+    else if (form.automationsSetup.trim().length < 2) newErrors.automationsSetup = 'Please provide a valid answer.'
     setErrors(newErrors)
-    return Object.keys(newErrors).length === 0
+    const errKeys = Object.keys(newErrors)
+    if (errKeys.length > 0) scrollToFirstError(errKeys)
+    return errKeys.length === 0
   }
 
   const handleNext1 = (e) => {
@@ -728,9 +791,9 @@ export default function FundingSignupWizard() {
 
   const stepIndicator = () => (
     <div className="flex items-start justify-center gap-1.5 sm:gap-2 lg:gap-3 mb-6 sm:mb-8 overflow-x-auto pb-1">
-      <div className={`flex flex-col items-center gap-0.5 sm:gap-1 shrink-0 ${step === 1 ? 'text-primary' : 'text-muted-foreground'}`}>
+      <div className={`flex flex-col items-center gap-0.5 sm:gap-1 shrink-0 ${step >= 1 ? 'text-primary' : 'text-muted-foreground'}`}>
         <span className={`grid h-7 w-7 sm:h-8 sm:w-8 place-items-center rounded-full text-[11px] sm:text-sm font-bold border-2 transition-all ${
-          step === 1 ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'
+          step >= 1 ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'
         }`}>1</span>
         <span className="text-[9px] sm:text-[10px] font-semibold leading-tight text-center whitespace-nowrap hidden sm:inline">Business</span>
       </div>
@@ -767,6 +830,12 @@ export default function FundingSignupWizard() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background ai-bg-grid">
+      {loading ? (
+        <div className="flex-1 flex items-center justify-center">
+          <span className="loader"></span>
+        </div>
+      ) : (
+      <>
       <header className="border-b border-border bg-card/80 backdrop-blur-md">
         <div className="mx-auto w-full max-w-[1300px] px-5 sm:px-8 flex h-16 items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -1371,15 +1440,17 @@ export default function FundingSignupWizard() {
               <p className="mt-2 text-sm text-muted-foreground text-center">
                 Thank you for your submission. Please book your onboarding call below to complete the process.
               </p>
-              <div className="mt-5 rounded-xl border border-border overflow-hidden">
-                <iframe
-                  src="https://link.aifundingsolutions.com/widget/booking/UwaFZL6dpplglPea5QH6"
-                  style={{ width: '100%', border: 'none', overflow: 'hidden' }}
-                  scrolling="no"
-                  id="UwaFZL6dpplglPea5QH6_1782950393945"
-                  title="Book Onboarding Call"
-                />
-              </div>
+              <p className="mt-3 text-center">
+                <a
+                  href="https://link.aifundingsolutions.com/widget/booking/UwaFZL6dpplglPea5QH6"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm font-medium text-primary underline hover:text-primary/80"
+                >
+                  Click here to book your appointment
+                </a>
+              </p>
+             
               <button
                 onClick={() => setShowSuccessModal(false)}
                 className="mt-5 w-full ai-btn-primary"
@@ -1389,6 +1460,8 @@ export default function FundingSignupWizard() {
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   )
