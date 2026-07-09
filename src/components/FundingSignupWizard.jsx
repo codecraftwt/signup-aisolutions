@@ -3,6 +3,8 @@ import { useDispatch } from 'react-redux'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { offset } from '@floating-ui/react'
+import Lottie from 'lottie-react'
+import successAnimation from './success-check.json'
 import { fetchSalesforceToken, submitFundingData, submitToBackupApi } from '../store/apiSlice'
 import { uploadFileToS32, dataUrlToBlob } from '../lib/s3Service'
 import { waitForSafeScan } from '../lib/malwareService'
@@ -118,7 +120,10 @@ export default function FundingSignupWizard() {
     merchantAgreements: false,
     creditAuthorization: false,
   })
-  const [agreementDate, setAgreementDate] = useState('')
+  const [agreementDate, setAgreementDate] = useState(() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })
   const [signatureData, setSignatureData] = useState(null)
   const [signatureUrl, setSignatureUrl] = useState('')
   const [uploadingSignature, setUploadingSignature] = useState(false)
@@ -128,10 +133,20 @@ export default function FundingSignupWizard() {
   const [submitting, setSubmitting] = useState(false)
   const [toast, setToast] = useState(null)
   const [showSuccessModal, setShowSuccessModal] = useState(false)
+  const [sameAsPrincipal, setSameAsPrincipal] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
 
   useEffect(() => {
     setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    const handleMouseMove = (e) => {
+      setMousePos({ x: e.clientX, y: e.clientY })
+    }
+    window.addEventListener('mousemove', handleMouseMove)
+    return () => window.removeEventListener('mousemove', handleMouseMove)
   }, [])
 
   const scrollToFirstError = (errorKeys) => {
@@ -641,11 +656,12 @@ export default function FundingSignupWizard() {
           type={opts.type || 'text'}
           id={id}
           value={form[id]}
-          onChange={opts.phone ? (e) => handlePhoneInput(id, e.target.value) : handleChange}
+          onChange={opts.phone ? (e) => handlePhoneInput(id, e.target.value) : opts.digits ? (e) => { const v = e.target.value.replace(/\D/g, '').slice(0, opts.digits); setForm((p) => ({ ...p, [id]: v })); if (errors[id]) setErrors((p) => ({ ...p, [id]: '' })) } : handleChange}
           onBlur={opts.currency ? () => handleCurrencyBlur(id) : undefined}
           placeholder={opts.placeholder || ''}
           min={opts.min}
           max={opts.max}
+          maxLength={opts.digits}
           className={inputClass(id)}
         />
       )}
@@ -668,7 +684,7 @@ export default function FundingSignupWizard() {
     return `${y}-${m}-${d}`
   }
 
-  const renderDatePicker = (id, label, required, dateValue, onChange) => (
+  const renderDatePicker = (id, label, required, dateValue, onChange, { maxDate } = {}) => (
     <div className="flex flex-col">
       <label htmlFor={id} className="ai-label">
         {label} {required && <span className="text-destructive ml-0.5">*</span>}
@@ -679,6 +695,7 @@ export default function FundingSignupWizard() {
         onChange={(date) => onChange(date ? formatDate(date) : '')}
         dateFormat="MM-dd-yyyy"
         placeholderText="MM-DD-YYYY"
+        maxDate={maxDate}
         className={`ai-input ${errors[id] ? 'border-destructive' : ''}`}
         wrapperClassName="w-full"
         calendarClassName="ai-datepicker-calendar"
@@ -829,14 +846,24 @@ export default function FundingSignupWizard() {
   )
 
   return (
-    <div className="min-h-screen flex flex-col bg-background ai-bg-grid">
+    <div className="min-h-screen flex flex-col bg-background ai-bg-grid relative overflow-hidden">
+      <div
+        className="pointer-events-none fixed h-[400px] w-[400px] rounded-full"
+        style={{
+          left: mousePos.x,
+          top: mousePos.y,
+          transform: 'translate(-50%, -50%)',
+          background: 'radial-gradient(circle, rgba(59,130,246,0.07) 0%, rgba(0,0,0,0) 70%)',
+          zIndex: 0,
+        }}
+      />
       {loading ? (
         <div className="flex-1 flex items-center justify-center">
           <span className="loader"></span>
         </div>
       ) : (
       <>
-      <header className="border-b border-border bg-card/80 backdrop-blur-md">
+      <header className="relative z-10 border-b border-border bg-card/80 backdrop-blur-md">
         <div className="mx-auto w-full max-w-[1300px] px-5 sm:px-8 flex h-16 items-center justify-between">
           <div className="flex items-center gap-2.5">
             <span style={{ fontFamily: "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif", lineHeight: 'normal' }}>
@@ -847,10 +874,10 @@ export default function FundingSignupWizard() {
         </div>
       </header>
 
-      <main className="flex-1 py-16 sm:py-24">
+      <main className="relative z-10 flex-1 py-16 sm:py-24">
         <div className="mx-auto w-full max-w-[1300px] px-5 sm:px-8">
           <div className="grid gap-12 lg:grid-cols-[45%_55%] lg:gap-16">
-            <div>
+            <div className='z-10'>
               <span className="ai-eyebrow">
                 <span className="ai-live-dot" aria-hidden="true"></span>
                 {step === 1 ? 'Business Details' : step === 2 ? 'Principal Details' : step === 3 ? 'Contact Details' : step === 4 ? 'Banking Details' : 'Merchant Agreements'}
@@ -1042,7 +1069,7 @@ export default function FundingSignupWizard() {
                   </div>
 
                   <div className="mt-5 grid gap-5 sm:grid-cols-2">
-                    {renderDatePicker('principal1DOB', 'Date of Birth', true, form.principal1DOB, (val) => handleChange('principal1DOB', val))}
+                    {renderDatePicker('principal1DOB', 'Date of Birth', true, form.principal1DOB, (val) => handleChange('principal1DOB', val), { maxDate: new Date() })}
                     {renderSSNInput('principal1', 'Social Security Number (SSN)')}
                   </div>
 
@@ -1084,7 +1111,7 @@ export default function FundingSignupWizard() {
 
                         <div className="mt-5 grid gap-5 sm:grid-cols-2">
                           {renderSSNInput('principal2', 'Social Security Number (SSN)')}
-                          {renderDatePicker('principal2DOB', 'Date of Birth', true, form.principal2DOB, (val) => handleChange('principal2DOB', val))}
+                          {renderDatePicker('principal2DOB', 'Date of Birth', true, form.principal2DOB, (val) => handleChange('principal2DOB', val), { maxDate: new Date() })}
                         </div>
 
                         <div className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -1143,6 +1170,52 @@ export default function FundingSignupWizard() {
                     </p>
                   </div>
 
+                  <div className="mb-6 flex items-center gap-3 rounded-lg border border-border bg-muted/30 px-4 py-3">
+                    <input
+                      type="checkbox"
+                      id="sameAsPrincipal"
+                      checked={sameAsPrincipal}
+                      onChange={(e) => {
+                        const checked = e.target.checked
+                        setSameAsPrincipal(checked)
+                        if (checked) {
+                          const firstName = form.principal1FirstName || ''
+                          const lastName = form.principal1LastName || ''
+                          setForm((prev) => ({
+                            ...prev,
+                            contactName: [firstName, lastName].filter(Boolean).join(' '),
+                            contactTitle: prev.principal1Position || '',
+                            contactPhone: prev.principalPersonalPhone || '',
+                            contactEmail: prev.principal1Email || '',
+                            portalEmail: prev.merchantEmail || '',
+                          }))
+                        } else {
+                          setForm((prev) => ({
+                            ...prev,
+                            contactName: '',
+                            contactTitle: '',
+                            contactPhone: '',
+                            contactEmail: '',
+                            portalEmail: '',
+                          }))
+                        }
+                        setErrors((prev) => {
+                          const next = { ...prev }
+                          delete next.contactName
+                          delete next.contactTitle
+                          delete next.contactPhone
+                          delete next.contactEmail
+                          return next
+                        })
+                      }}
+                      className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
+                    />
+                    <label htmlFor="sameAsPrincipal" className="cursor-pointer select-none">
+                      <span className="text-sm font-medium text-foreground">Same as Principal</span>
+                      <span className="ml-2 text-xs text-muted-foreground">— Use Principal 1 details for this contact</span>
+                    </label>
+                  </div>
+
                   <div className="grid gap-5 sm:grid-cols-2">
                     {renderField('contactName', 'Contact Name', true, { placeholder: 'Full name' })}
                     {renderField('contactTitle', 'Contact Title', true, { placeholder: 'e.g. CEO, CFO' })}
@@ -1153,7 +1226,7 @@ export default function FundingSignupWizard() {
                   <div className="mt-5">
                     {renderField('portalEmail', 'Portal Email', false, { type: 'email', placeholder: 'portal@company.com', optional: true })}
                     <p className="text-[11px] text-muted-foreground/80 mt-1">
-                      This email will be utilized for the following login credentials - Final Payout out. CONTACT'S EMAIL ABOVE will be used.
+                      Defaults to the Merchant Email from Step 1. Used for login credentials and Final Payout. CONTACT'S EMAIL ABOVE will be used if left blank.
                     </p>
                   </div>
 
@@ -1190,7 +1263,7 @@ export default function FundingSignupWizard() {
                   <div className="grid gap-5 sm:grid-cols-2">
                     {renderField('depositoryBankName', 'Depository Bank Name', true, { placeholder: 'Bank name' })}
                     {renderField('depositoryBankLocation', 'Depository Bank Location', true, { placeholder: 'City, State' })}
-                    {renderField('routingNumber', 'Routing / Transit Number', true, { placeholder: '9-digit routing number' })}
+                    {renderField('routingNumber', 'Routing / Transit Number', true, { placeholder: '9-digit routing number', digits: 9 })}
                     {renderField('accountNumber', 'Account Number', true, { placeholder: 'Account number' })}
                   </div>
 
@@ -1405,7 +1478,7 @@ export default function FundingSignupWizard() {
       </div>
       </main>
 
-      <footer className="border-t border-border bg-card">
+      <footer className="relative z-10 border-t border-border bg-card">
         <div className="mx-auto w-full max-w-[1300px] px-5 sm:px-8 py-6">
           <div className="flex items-center justify-center">
             <p className="text-[11px] font-semibold tracking-wider text-muted-foreground/50 uppercase">
@@ -1427,36 +1500,44 @@ export default function FundingSignupWizard() {
 
       {showSuccessModal && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+          <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto relative">
+            <button
+              onClick={() => setShowSuccessModal(false)}
+              className="absolute top-3 right-3 z-10 grid h-10 w-10 place-items-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
             <div className="p-6 sm:p-8">
-              <div className="flex justify-center mb-4">
-                <div className="grid h-14 w-14 place-items-center rounded-full bg-success/10">
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-success">
-                    <path d="M5 12.5l4.5 4.5L19 7"></path>
-                  </svg>
-                </div>
+              <div className="flex justify-center mb-8">
+                <Lottie
+                  animationData={successAnimation}
+                  loop={true}
+                  speed={0.3}
+                  style={{ width: 90, height: 90 }}
+                />
               </div>
               <h2 className="text-xl font-bold text-foreground text-center">Application Submitted Successfully!</h2>
-              <p className="mt-2 text-sm text-muted-foreground text-center">
-                Thank you for your submission. Please book your onboarding call below to complete the process.
+              <p className="mt-4 text-sm text-muted-foreground text-center">
+                Thank you for your submission.
               </p>
-              <p className="mt-3 text-center">
+              <p className="mt-10 text-center">
                 <a
-                  href="https://link.aifundingsolutions.com/widget/booking/UwaFZL6dpplglPea5QH6"
+                  href="https://eazepay.io/entity-setup"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-sm font-medium text-primary underline hover:text-primary/80"
+                  className="ai-btn-primary inline-flex items-center gap-2"
                 >
-                  Click here to book your appointment
+                  Book your business entity call now to complete your underwriting application
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                    <polyline points="15 3 21 3 21 9"></polyline>
+                    <line x1="10" y1="14" x2="21" y2="3"></line>
+                  </svg>
                 </a>
               </p>
-             
-              <button
-                onClick={() => setShowSuccessModal(false)}
-                className="mt-5 w-full ai-btn-primary"
-              >
-                Done
-              </button>
             </div>
           </div>
         </div>
