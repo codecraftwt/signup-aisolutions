@@ -1490,7 +1490,7 @@ export default function FundingSignupWizard() {
 
       {toast && (
         <div
-          className={`fixed top-6 right-6 z-[9999] px-5 py-3.5 rounded-xl text-sm font-semibold text-white shadow-lg transition-all duration-300 animate-slide-up ${
+          className={`fixed top-6 right-6 z-[9999] px-5 py-3.5 rounded-xl text-sm font-semibold text-white transition-all duration-300 animate-slide-up ${
             toast.type === 'success' ? 'bg-success' : 'bg-destructive'
           }`}
         >
@@ -1500,7 +1500,7 @@ export default function FundingSignupWizard() {
 
       {showSuccessModal && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto relative">
+          <div className="bg-card border border-border rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto relative">
             <button
               onClick={() => setShowSuccessModal(false)}
               className="absolute top-3 right-3 z-10 grid h-10 w-10 place-items-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
@@ -1523,21 +1523,59 @@ export default function FundingSignupWizard() {
               <p className="mt-4 text-sm text-muted-foreground text-center">
                 Thank you for your submission.
               </p>
-              <p className="mt-10 text-center">
-                <a
-                  href="https://eazepay.io/entity-setup"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ai-btn-primary inline-flex items-center gap-2"
-                >
-                  Book your business entity call now to complete your underwriting application
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                    <polyline points="15 3 21 3 21 9"></polyline>
-                    <line x1="10" y1="14" x2="21" y2="3"></line>
-                  </svg>
-                </a>
-              </p>
+
+              <div className="mt-6 rounded-xl bg-muted/20 border border-border p-5">
+                <p className="text-sm font-semibold text-foreground text-center uppercase tracking-wide">
+                  What's Next?
+                </p>
+                <p className="mt-1.5 text-[13px] text-muted-foreground text-center">
+                  Please complete the following steps to finish your onboarding:
+                </p>
+
+                <div className="mt-4 space-y-3">
+                  {[
+                    {
+                      step: '1',
+                      text: 'Book your business entity call to complete your underwriting application.',
+                      href: 'https://eazepay.io/entity-setup',
+                    },
+                    {
+                      step: '2',
+                      text: 'Book your Onboarding Success call with our team.',
+                      href: 'https://eazepay.io/success-call',
+                    },
+                    {
+                      step: '3',
+                      text: 'Book your EZ Check Deployment call to integrate the pre-qualifying system into your CRM.',
+                      href: 'https://eazepay.io/ez-check-deployment',
+                    },
+                  ].map(({ step, text, href }) => (
+                    <div
+                      key={step}
+                      className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 px-3.5 py-3"
+                    >
+                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                        {step}
+                      </span>
+                      <p className="flex-1 text-[13px] text-foreground leading-snug">{text}</p>
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ai-btn-primary shrink-0 inline-flex items-center gap-1.5 text-[12px] px-3 py-2"
+                        style={{ boxShadow: 'none' }}
+                      >
+                        Book Now
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                          <polyline points="15 3 21 3 21 9"></polyline>
+                          <line x1="10" y1="14" x2="21" y2="3"></line>
+                        </svg>
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </div>

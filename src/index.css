@@ -92,13 +92,11 @@
   }
 
   .ai-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white shadow-lg transition-all duration-200;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white transition-all duration-200;
     background: linear-gradient(135deg, #4a8ff6, #3b82f6);
-    box-shadow: 0 4px 14px rgba(74, 143, 246, 0.35);
   }
 
   .ai-btn-primary:hover {
-    box-shadow: 0 6px 20px rgba(74, 143, 246, 0.5);
     transform: translateY(-1px);
   }
 
@@ -174,7 +172,7 @@ input[type="date"]:invalid::-webkit-datetime-edit {
   border-radius: 12px;
   background-color: hsl(var(--card));
   color: hsl(var(--foreground));
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  box-shadow: none;
 }
 
 .react-datepicker__header {
