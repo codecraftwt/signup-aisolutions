@@ -64,7 +64,7 @@ export const fetchDocumentUploadUrl = createAsyncThunk(
       if (!token) return rejectWithValue("No access token found.");
 
       const response = await axios.post(
-        `${SF_INSTANCE}/services/apexrest/salesforce/mainapplication/api/fundingdata`,
+        `${SF_INSTANCE}/services/apexrest/salesforce/eazecap/document/upload-url`,
         payload,
         {
           headers: {

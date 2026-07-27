@@ -1,13 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { useDispatch } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { offset } from '@floating-ui/react'
 import Lottie from 'lottie-react'
 import successAnimation from './success-check.json'
-import { fetchSalesforceToken, submitFundingData, submitToBackupApi } from '../store/apiSlice'
+import { fetchSalesforceToken, fetchDocumentUploadUrl, submitFundingData, submitToBackupApi } from '../store/apiSlice'
 import { uploadFileToS32, dataUrlToBlob } from '../lib/s3Service'
 import { waitForSafeScan } from '../lib/malwareService'
+import { uploadBinaryToS3 } from '../lib/s3Upload'
 
 const STEP1_REQUIRED = [
   'companyName', 'federalTaxEIN', 'organizationType', 'dateOfIncorporation', 'publiclyTraded',
@@ -56,6 +57,7 @@ const COUNTRIES = ['United States', 'Canada', 'Other']
 
 export default function FundingSignupWizard() {
   const dispatch = useDispatch()
+  const salesforceToken = useSelector((state) => state.funding.salesforceToken)
   const [step, setStep] = useState(1)
   const [form, setForm] = useState({
     companyName: '',
@@ -126,6 +128,7 @@ export default function FundingSignupWizard() {
   })
   const [signatureData, setSignatureData] = useState(null)
   const [signatureUrl, setSignatureUrl] = useState('')
+  const [signatureS3Key, setSignatureS3Key] = useState('')
   const [uploadingSignature, setUploadingSignature] = useState(false)
   const [isDrawing, setIsDrawing] = useState(false)
   const canvasRef = useRef(null)
@@ -419,35 +422,40 @@ export default function FundingSignupWizard() {
     try {
       setUploadingSignature(true)
 
-      const bucketName = import.meta.env.VITE_AWS_BUCKET_NAME
-      const awsRegion = import.meta.env.VITE_AWS_REGION
-      const awsAccessKey = import.meta.env.VITE_AWS_ACCESS_KEY
-      const awsSecretKey = import.meta.env.VITE_AWS_SECRET_KEY
-
-      if (!bucketName || !awsRegion || !awsAccessKey || !awsSecretKey) {
-        console.error('Missing AWS env vars:', { bucketName, awsRegion, awsAccessKey: !!awsAccessKey, awsSecretKey: !!awsSecretKey })
-        setToast({ type: 'error', message: 'AWS not configured. Please contact support.' })
-        return
-      }
-
       const blob = dataUrlToBlob(dataUrl)
       const file = new File([blob], `signature-${Date.now()}.png`, { type: 'image/png' })
 
-      console.log('Uploading signature to S3...', { bucketName, folder: 'funding-signatures' })
       const fileKey = await uploadFileToS32(file, 'funding-signatures')
-      console.log('S3 upload complete, fileKey:', fileKey)
+      const fileName = fileKey.split('/').pop()
 
-      console.log('Starting malware scan...')
       const isSafe = await waitForSafeScan(fileKey)
-      console.log('Malware scan result:', isSafe)
 
-      if (isSafe) {
-        const s3Url = `https://${bucketName}.s3.${awsRegion}.amazonaws.com/${fileKey}`
-        setSignatureUrl(s3Url)
-      } else {
+      if (!isSafe) {
         setToast({ type: 'error', message: 'Signature file blocked for security reasons.' })
         setSignatureData(null)
+        return
       }
+
+      let currentToken = salesforceToken
+      if (!currentToken) {
+        const tokenResult = await dispatch(fetchSalesforceToken())
+        if (fetchSalesforceToken.fulfilled.match(tokenResult)) {
+          currentToken = tokenResult.payload.access_token
+        } else {
+          setToast({ type: 'error', message: 'Authentication failed.' })
+          return
+        }
+      }
+
+      const response = await dispatch(fetchDocumentUploadUrl({
+        fileName: fileName,
+        contentType: file.type,
+      })).unwrap()
+
+      await uploadBinaryToS3(response.uploadUrl, file)
+
+      setSignatureS3Key(response.s3Key)
+      setSignatureUrl(`https://eazecap-uploads-2026.s3.amazonaws.com/${fileKey}`)
     } catch (error) {
       console.error('Signature upload failed:', error.message || error)
       setToast({ type: 'error', message: `Signature upload failed: ${error.message || 'Unknown error'}` })
@@ -474,6 +482,7 @@ export default function FundingSignupWizard() {
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     setSignatureData(null)
     setSignatureUrl('')
+    setSignatureS3Key('')
   }
 
   const handleSubmit = async (e) => {
@@ -563,6 +572,7 @@ export default function FundingSignupWizard() {
         accountNumber: clean(form.accountNumber),
         agreementDate,
         signatureData: signatureUrl || signatureData || '',
+        signatureS3Key: signatureS3Key || '',
         merchantAgreements: agreements.merchantAgreements,
         creditAuthorization: agreements.creditAuthorization,
         leadCaptureFormHost: clean(form.leadCaptureFormHost),
@@ -619,6 +629,7 @@ export default function FundingSignupWizard() {
       setAgreementDate('')
       setSignatureData(null)
       setSignatureUrl('')
+      setSignatureS3Key('')
       setStep(1)
     } catch (err) {
       setToast({ type: 'error', message: err.message })
