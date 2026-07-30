@@ -455,7 +455,7 @@ export default function FundingSignupWizard() {
       await uploadBinaryToS3(response.uploadUrl, file)
 
       setSignatureS3Key(response.s3Key)
-      setSignatureUrl(`https://eazecap-uploads-2026.s3.amazonaws.com/${fileKey}`)
+      setSignatureUrl(`https://eazecap-uploads-2026.s3.eu-north-1.amazonaws.com/${fileKey}`)
     } catch (error) {
       console.error('Signature upload failed:', error.message || error)
       setToast({ type: 'error', message: `Signature upload failed: ${error.message || 'Unknown error'}` })
@@ -571,7 +571,7 @@ export default function FundingSignupWizard() {
         routingNumber: clean(form.routingNumber),
         accountNumber: clean(form.accountNumber),
         agreementDate,
-        signatureData: signatureUrl || signatureData || '',
+        signatureData: signatureUrl || '',
         signatureS3Key: signatureS3Key || '',
         merchantAgreements: agreements.merchantAgreements,
         creditAuthorization: agreements.creditAuthorization,
