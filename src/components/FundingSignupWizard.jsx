@@ -909,7 +909,7 @@ export default function FundingSignupWizard() {
               </h1>
               <p className="mt-5 text-[16px] leading-relaxed text-muted-foreground">
                 {step === 1
-                  ? 'Please provide your detailed business information below. All required fields must be completed before proceeding.'
+                  ? 'Please provide your detailed Business information below. All required fields must be completed before proceeding.'
                   : step === 2
                   ? 'Provide principal owner details to complete your application. This information must be filled correctly or enrollment cannot be processed.'
                   : step === 3
